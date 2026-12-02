@@ -293,22 +293,34 @@ function apagar(chave: string): void {
   }
 }
 
-const STATUS_VALIDOS: StatusRevisao[] = ["aprovado", "ajustado", "rejeitado", "sem_radar"]
+const STATUS_DECISAO_HUMANA: StatusRevisao[] = ["ajustado", "rejeitado"]
+
+function ehDecisaoHumana(status: StatusRevisao | undefined): status is StatusRevisao {
+  return status !== undefined && STATUS_DECISAO_HUMANA.includes(status)
+}
 
 /**
- * Progresso salvo desta edicao. Entrada com status que nao existe mais (o
- * "pendente" de uma aba aberta antes da mudanca) e ignorada: o item volta a
- * como chegou do pipeline.
+ * Progresso salvo desta edicao. Restaura apenas decisoes humanas explicitas
+ * ("ajustado" e "rejeitado"). Entradas com status automaticos ("aprovado" e
+ * "sem_radar") de snapshots antigos ou status obsoletos ("pendente") sao
+ * ignoradas para que itens intocados reflitam sempre o boletim.json atual,
+ * inclusive apos reprocessamentos no mesmo dia.
  */
 export function carregarProgresso(dataExecucao: string): Record<string, ProgressoItem> {
   const salvo = lerJson<ProgressoSalvo>(CHAVE_PROGRESSO)
   if (!salvo || salvo.data_execucao !== dataExecucao) return {}
   if (!salvo.itens || typeof salvo.itens !== "object") return {}
   return Object.fromEntries(
-    Object.entries(salvo.itens).filter(([, item]) => STATUS_VALIDOS.includes(item?.status))
+    Object.entries(salvo.itens).filter(([, item]) => ehDecisaoHumana(item?.status))
   )
 }
 
+/**
+ * Persiste no localStorage apenas decisoes humanas explicitas ("ajustado" e
+ * "rejeitado") e os Radares vazios confirmados. Itens intocados ("aprovado" e
+ * "sem_radar") nao sao gravados para evitar que uma versao anterior do
+ * boletim.json sobrescreva um reprocessamento na mesma data_execucao.
+ */
 export function salvarProgresso(
   dataExecucao: string,
   itens: ItemRevisao[],
@@ -316,6 +328,7 @@ export function salvarProgresso(
 ): void {
   const mapa: Record<string, ProgressoItem> = {}
   for (const item of itens) {
+    if (!ehDecisaoHumana(item.status)) continue
     mapa[item.noticia.id] = {
       status: item.status,
       boletinsFinais: item.boletinsFinais,
