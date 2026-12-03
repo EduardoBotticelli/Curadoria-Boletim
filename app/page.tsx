@@ -1,5 +1,5 @@
 import { Dashboard } from "@/components/curadoria/dashboard"
-import { buscarBoletimReal } from "@/lib/api"
+import { buscarBoletimReal, buscarFontesMonitoradas } from "@/lib/api"
 
 const meses = [
   "janeiro",
@@ -47,7 +47,10 @@ function formatarJanela(inicio: string, fim: string): string {
 }
 
 export default async function Page() {
-  const { noticias, metadata, erro } = await buscarBoletimReal()
+  const [{ noticias, metadata, erro }, fontesMonitoradas] = await Promise.all([
+    buscarBoletimReal(),
+    buscarFontesMonitoradas(),
+  ])
 
   const dataExtenso = formatarDataExtenso(metadata.data_execucao)
   const janelaTemporal = formatarJanela(
@@ -62,6 +65,7 @@ export default async function Page() {
       janelaTemporal={janelaTemporal}
       dataExecucao={metadata.data_execucao}
       fontesEmDefeso={metadata.fontes_em_defeso}
+      fontesMonitoradas={fontesMonitoradas}
       erroCarregamento={erro}
     />
   )

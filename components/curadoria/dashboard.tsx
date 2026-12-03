@@ -25,8 +25,10 @@ import { NewsCard } from "./news-card"
 import { ConfirmDialog } from "./confirm-dialog"
 import { ShortcutsDialog } from "./shortcuts-dialog"
 import { AddItemDialog } from "./add-item-dialog"
+import { AddMonitoredItemDialog } from "./add-monitored-item-dialog"
 import { RadaresVaziosDialog } from "./radares-vazios-dialog"
 import { BOLETIM_IDS, BOLETINS } from "@/lib/boletins"
+import { ehDuplicataNoticia, type FonteMonitorada } from "@/lib/filtro1"
 import {
   carregarManuais,
   carregarProgresso,
@@ -50,6 +52,7 @@ interface DashboardProps {
   dataExecucao: string
   noticias: Noticia[]
   fontesEmDefeso: FonteEmDefeso[]
+  fontesMonitoradas?: FonteMonitorada[]
   erroCarregamento: string | null
 }
 
@@ -78,6 +81,7 @@ export function Dashboard({
   dataExecucao,
   noticias,
   fontesEmDefeso,
+  fontesMonitoradas = [],
   erroCarregamento,
 }: DashboardProps) {
   const [mounted, setMounted] = useState(false)
@@ -227,8 +231,8 @@ export function Dashboard({
       setItens((atual) => {
         // O id manual e derivado do conteudo, entao adicionar a mesma noticia
         // duas vezes apenas atualiza a existente em vez de duplicar.
-        if (atual.some((item) => item.noticia.id === noticia.id)) {
-          toast.info("Essa notícia já foi adicionada.")
+        if (ehDuplicataNoticia(atual, noticia)) {
+          toast.info("Essa notícia já existe na revisão.")
           return atual
         }
 
@@ -605,8 +609,13 @@ export function Dashboard({
         )}
       </main>
 
-      <div className="fixed left-4 bottom-4 z-40 md:left-8 md:bottom-8">
+      <div className="fixed left-4 bottom-4 z-40 flex flex-wrap items-center gap-2 md:left-8 md:bottom-8">
         <AddItemDialog onAdicionar={adicionarItemManual} desabilitado={finalizado} />
+        <AddMonitoredItemDialog
+          fontesMonitoradas={fontesMonitoradas}
+          onAdicionar={adicionarItemManual}
+          desabilitado={finalizado}
+        />
       </div>
 
       <div className="fixed right-4 bottom-4 z-40 flex flex-col items-end gap-2 md:right-8 md:bottom-8">
