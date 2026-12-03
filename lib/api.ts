@@ -1,3 +1,4 @@
+import { parseMapaFiltro1, type FonteMonitorada } from "./filtro1"
 import { idEstavel } from "./ids"
 import type { BoletimId, BoletimMetadata, FonteEmDefeso, Noticia } from "./types"
 
@@ -198,5 +199,31 @@ export async function buscarBoletimReal(): Promise<DadosBoletim> {
       metadata: metadataVazia(),
       erro: erro instanceof Error ? erro.message : String(erro),
     }
+  }
+}
+
+const RAW_BASE_AUTOMACAO =
+  "https://raw.githubusercontent.com/EduardoBotticelli/boletim-automacao/refs/heads/main"
+
+export async function buscarFontesMonitoradas(): Promise<FonteMonitorada[]> {
+  try {
+    const [respGerador, respDou, respFontes] = await Promise.all([
+      fetch(`${RAW_BASE_AUTOMACAO}/scripts/gerar_boletim.py`, { cache: "no-store" }),
+      fetch(`${RAW_BASE_AUTOMACAO}/dou.json`, { cache: "no-store" }),
+      fetch(`${RAW_BASE_AUTOMACAO}/fontes.json`, { cache: "no-store" }),
+    ])
+
+    if (!respGerador.ok) {
+      throw new Error(`gerar_boletim.py retornou status ${respGerador.status}`)
+    }
+
+    const codigoGerador = await respGerador.text()
+    const douJson = respDou.ok ? await respDou.json() : undefined
+    const fontesJson = respFontes.ok ? await respFontes.json() : undefined
+
+    return parseMapaFiltro1(codigoGerador, douJson, fontesJson)
+  } catch (erro) {
+    console.error("[buscarFontesMonitoradas] Falha ao buscar Filtro 1:", erro)
+    return []
   }
 }
